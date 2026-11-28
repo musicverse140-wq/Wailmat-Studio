@@ -1,0 +1,205 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
+import { ArrowRight, Sparkles, Film, Eraser, Music, Mic, FolderLock } from "lucide-react";
+import { WailmatCube } from "@/components/three/WailmatCube";
+import { LiquidButton } from "@/components/ui/LiquidGlass";
+
+export default function LandingPage() {
+  const [loadingIntro, setLoadingIntro] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLoadingIntro(false), 1650);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-[#070709] text-zinc-100 selection:bg-cyan-400/30">
+      {/* Cinematic Intro Sequence */}
+      <AnimatePresence>
+        {loadingIntro && (
+          <motion.div
+            initial={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.7, ease: "easeInOut" } }}
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#050507]"
+          >
+            <div className="h-56 w-56">
+              <WailmatCube interactive={false} />
+            </div>
+            <motion.p
+              initial={{ opacity: 0, letterSpacing: "0.4em" }}
+              animate={{ opacity: 1, letterSpacing: "0.28em" }}
+              className="mt-4 text-xs font-semibold uppercase text-zinc-300"
+            >
+              WAILMAT AI // INITIALIZING ENGINE
+            </motion.p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Top Glass Header */}
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#070709]/80 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+          <Link href="/" className="flex items-center gap-3">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-gradient-to-br from-zinc-700 to-zinc-950 text-xs font-black tracking-tighter text-white shadow-inner">
+              W
+            </span>
+            <span className="text-sm font-bold tracking-[0.22em] uppercase">WAILMAT AI</span>
+          </Link>
+
+          <nav className="hidden items-center gap-8 text-xs font-medium uppercase tracking-widest text-zinc-400 md:flex">
+            <a href="#tools" className="hover:text-white transition">Tools</a>
+            <a href="#studio" className="hover:text-white transition">Video Studio</a>
+            <a href="#music" className="hover:text-white transition">Music Library</a>
+            <a href="#pricing" className="hover:text-white transition">Pricing</a>
+          </nav>
+
+          <div className="flex items-center gap-3">
+            <Link href="/login" className="text-xs font-medium uppercase tracking-wider text-zinc-300 hover:text-white">
+              Sign In
+            </Link>
+            <Link href="/login?mode=signup">
+              <LiquidButton variant="cyan" className="px-5 py-2 text-xs">
+                Start Creating
+              </LiquidButton>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Hero Section (Inspired by BLACKROOM + Cube Reference) */}
+      <section className="relative overflow-hidden pt-12 pb-20">
+        {/* Background Ambient Glow */}
+        <div className="pointer-events-none absolute -top-24 right-0 h-[540px] w-[540px] rounded-full bg-gradient-to-br from-purple-600/20 via-cyan-500/10 to-rose-600/15 blur-3xl" />
+
+        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-6 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.28em] text-cyan-400">
+              NEXT-GEN AI CREATIVE OPERATING SYSTEM
+            </p>
+            <h1 className="text-5xl font-black uppercase leading-[0.92] tracking-tighter text-white sm:text-7xl xl:text-8xl">
+              CREATE BEYOND LIMITS.
+            </h1>
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-zinc-400">
+              A cinematic all-in-one AI creative platform combining multi-track video editing,
+              real AI object &amp; watermark removal, high-res image enhancement, bilingual voice
+              studio, and persistent cloud Library versioning.
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+              <Link href="/dashboard">
+                <LiquidButton variant="purple" icon={<Sparkles className="h-3.5 w-3.5" />}>
+                  Start Creating
+                </LiquidButton>
+              </Link>
+              <a href="#tools">
+                <LiquidButton variant="obsidian" icon={<ArrowRight className="h-3.5 w-3.5" />}>
+                  Explore Tools
+                </LiquidButton>
+              </a>
+            </div>
+          </div>
+
+          {/* 3D Rotating Cube + Agency Metric Overlay */}
+          <div className="relative lg:col-span-5">
+            <div className="liquid-glass-panel relative h-[380px] w-full overflow-hidden rounded-3xl sm:h-[440px]">
+              <WailmatCube />
+              <div className="absolute bottom-4 right-4 flex gap-6 rounded-2xl border border-white/10 bg-black/70 px-5 py-3 backdrop-blur-md">
+                <div>
+                  <div className="text-[10px] uppercase tracking-widest text-zinc-400">AI Tools</div>
+                  <div className="text-xl font-black text-white">24+</div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase tracking-widest text-zinc-400">Export</div>
+                  <div className="text-xl font-black text-cyan-300">4K</div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase tracking-widest text-zinc-400">Cloud</div>
+                  <div className="text-xl font-black text-purple-300">Sync</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* High-Contrast Marquee Ticker (BLACKROOM Reference) */}
+        <div className="mt-16 overflow-hidden border-y border-zinc-800 bg-white py-3 text-black">
+          <div className="animate-marquee gap-10 text-xs font-black uppercase tracking-[0.25em]">
+            {[...Array(2)].map((_, idx) => (
+              <div key={idx} className="flex items-center gap-10 pr-10">
+                <span>VIDEO STUDIO</span>
+                <span className="text-rose-600">•</span>
+                <span>AI OBJECT REMOVER</span>
+                <span className="text-rose-600">•</span>
+                <span>LIQUID GLASS UI</span>
+                <span className="text-rose-600">•</span>
+                <span>ROYALTY-CLEARED MUSIC</span>
+                <span className="text-rose-600">•</span>
+                <span>BENGALI &amp; ENGLISH VOICE</span>
+                <span className="text-rose-600">•</span>
+                <span>AUTO CLOUD LIBRARY</span>
+                <span className="text-rose-600">•</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Tools Showcase */}
+      <section id="tools" className="mx-auto max-w-7xl px-6 py-20">
+        <h2 className="text-3xl font-black uppercase tracking-tight sm:text-5xl">
+          Engineered for Real Production
+        </h2>
+        <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {[
+            { icon: Film, title: "Multi-Track Video Studio", desc: "Split, trim, chroma key, keyframes, filters, and export via FFmpeg." },
+            { icon: Eraser, title: "AI Removal Studio", desc: "Brush, lasso & frame-tracked object/watermark removal powered by AI inpainting." },
+            { icon: Music, title: "Verified Music Library", desc: "Romantic, Dark Funk, Phonk, Lofi & Cinematic tracks with clear license terms." },
+            { icon: Mic, title: "Bengali & English Voice", desc: "Real speech-to-text subtitles and voice commands inside the studio." },
+            { icon: FolderLock, title: "My Library Auto-Save", desc: "Every export automatically saves to private Supabase Storage with versioning." },
+            { icon: Sparkles, title: "AI Image Studio", desc: "Background removal, upscaling, generative fill, and color grading." },
+          ].map((item) => (
+            <div key={item.title} className="liquid-glass-panel rounded-3xl p-7 transition hover:border-cyan-400/40">
+              <div className="mb-5 inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-white/15 bg-white/5 text-cyan-300">
+                <item.icon className="h-5 w-5" />
+              </div>
+              <h3 className="text-lg font-bold">{item.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-zinc-400">{item.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Pricing */}
+      <section id="pricing" className="mx-auto max-w-7xl px-6 py-16">
+        <div className="grid gap-6 md:grid-cols-3">
+          {[
+            { name: "Starter", price: "$0", storage: "2 GB Library", features: ["720p/1080p Browser Export", "Basic Image & Video Edits", "Voice Commands (Web Speech)"] },
+            { name: "Pro Creator", price: "$19/mo", storage: "50 GB Library", features: ["AI Object & Watermark Removal", "Auto Captions (Whisper)", "Full Commercial Music Access"] },
+            { name: "Studio 4K", price: "$49/mo", storage: "250 GB Library", features: ["Dedicated 4K Server Render", "Priority Video Tracking Removal", "Multi-Version Team Vault"] },
+          ].map((tier, idx) => (
+            <div key={tier.name} className={`liquid-glass-panel rounded-3xl p-8 ${idx === 1 ? "border-purple-400/50" : ""}`}>
+              <div className="text-xs font-bold uppercase tracking-widest text-cyan-300">{tier.name}</div>
+              <div className="mt-3 text-4xl font-black">{tier.price}</div>
+              <div className="mt-1 text-xs text-zinc-400">{tier.storage}</div>
+              <ul className="mt-6 space-y-2.5 text-sm text-zinc-300">
+                {tier.features.map((f) => <li key={f}>• {f}</li>)}
+              </ul>
+              <Link href="/login?mode=signup" className="mt-8 block">
+                <LiquidButton variant={idx === 1 ? "purple" : "obsidian"} className="w-full">
+                  Choose {tier.name}
+                </LiquidButton>
+              </Link>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <footer className="border-t border-white/10 py-10 text-center text-xs tracking-widest text-zinc-500">
+        WAILMAT AI — CREATE BEYOND LIMITS.
+      </footer>
+    </div>
+  );
+}

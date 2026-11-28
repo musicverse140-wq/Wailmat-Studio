@@ -1,0 +1,74 @@
+import { createClient } from "@/lib/supabase/client";
+
+export interface AutoSaveExportParams {
+  blob: Blob;
+  fileName: string;
+  fileType: "video" | "image";
+  category: "exported_videos" | "exported_images" | "ai_generated";
+  resolution: string;
+  durationSeconds?: number;
+  projectId?: string;
+  parentFileId?: string;
+  version?: number;
+  onProgress?: (status: string) => void;
+}
+
+export async function saveExportToLibrary(params: AutoSaveExportParams) {
+  const supabase = createClient();
+  const { data: { user }, error: authErr } = await supabase.auth.getUser();
+  if (authErr || !user) throw new Error("Must be signed in to save to My Library.");
+
+  params.onProgress?.("Checking cloud storage quota...");
+
+  const { data: profile, error: profErr } = await supabase
+    .from("profiles")
+    .select("storage_used_bytes, storage_limit_bytes")
+    .eq("id", user.id)
+    .single();
+
+  if (profErr || !profile) throw new Error("Unable to verify storage quota.");
+  if (profile.storage_used_bytes + params.blob.size > profile.storage_limit_bytes) {
+    throw new Error("Storage quota exceeded. Upgrade plan or delete older files.");
+  }
+
+  params.onProgress?.("Uploading exported media to secure vault...");
+  const ext = params.fileType === "video" ? "mp4" : "png";
+  const storagePath = `${user.id}/${Date.now()}_${params.fileName.replace(/\s+/g, "_")}.${ext}`;
+
+  const { error: uploadErr } = await supabase.storage
+    .from("wailmat-library")
+    .upload(storagePath, params.blob, {
+      contentType: params.blob.type || (params.fileType === "video" ? "video/mp4" : "image/png"),
+      upsert: false,
+    });
+
+  if (uploadErr) throw new Error(`Upload failed: ${uploadErr.message}`);
+
+  params.onProgress?.("Recording metadata & version history...");
+  const { data: inserted, error: dbErr } = await supabase
+    .from("library_files")
+    .insert({
+      user_id: user.id,
+      project_id: params.projectId ?? null,
+      parent_file_id: params.parentFileId ?? null,
+      version: params.version ?? 1,
+      file_name: params.fileName,
+      file_type: params.fileType,
+      mime_type: params.blob.type || "application/octet-stream",
+      category: params.category,
+      storage_path: storagePath,
+      file_size_bytes: params.blob.size,
+      resolution: params.resolution,
+      duration_seconds: params.durationSeconds ?? null,
+    })
+    .select()
+    .single();
+
+  if (dbErr) {
+    await supabase.storage.from("wailmat-library").remove([storagePath]);
+    throw new Error(`Metadata save failed: ${dbErr.message}`);
+  }
+
+  params.onProgress?.("Saved to My Library!");
+  return inserted;
+}

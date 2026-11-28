@@ -1,0 +1,18 @@
+# Supabase (Required for Auth, Database, Library Cloud Storage)
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+
+# CAPTCHA (Required for Signup Protection in Supabase Auth)
+NEXT_PUBLIC_TURNSTILE_SITE_KEY=your-cloudflare-turnstile-site-key
+
+# AI Processing Backends (Server-Side Only - Never prefix with NEXT_PUBLIC_)
+REPLICATE_API_TOKEN=r8_your_replicate_token
+OPENAI_API_KEY=sk-your_openai_api_key
+
+# Optional: Dedicated Native FFmpeg Worker URL for 4K / Heavy Video Jobs
+VIDEO_WORKER_URL=https://your-ffmpeg-worker.up.railway.app
+VIDEO_WORKER_SECRET=your-shared-hmac-secret
+
+# App URL
+NEXT_PUBLIC_APP_URL=http://localhost:3000

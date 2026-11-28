@@ -1,0 +1,182 @@
+"use client";
+
+import React, { useRef, useState } from "react";
+import { FFmpeg } from "@ffmpeg/ffmpeg";
+import { fetchFile, toBlobURL } from "@ffmpeg/util";
+import { Scissors, Download, Music, Sliders, Upload } from "lucide-react";
+import { LiquidButton } from "@/components/ui/LiquidGlass";
+import { saveExportToLibrary } from "@/lib/library-autosave";
+
+export function VideoEditor({ initialSourceUrl }: { initialSourceUrl?: string }) {
+  const ffmpegRef = useRef<FFmpeg | null>(null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string>(initialSourceUrl || "");
+  const [trimStart, setTrimStart] = useState(0);
+  const [trimEnd, setTrimEnd] = useState(10);
+  const [brightness, setBrightness] = useState(0); // -0.5 to 0.5
+  const [contrast, setContrast] = useState(1); // 0.5 to 2.0
+  const [resolution, setResolution] = useState<"1280x720" | "1920x1080">("1920x1080");
+  const [progress, setProgress] = useState<string>("");
+  const [exporting, setExporting] = useState(false);
+
+  async function loadFFmpeg() {
+    if (ffmpegRef.current) return ffmpegRef.current;
+    const ffmpeg = new FFmpeg();
+    const baseURL = "https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd";
+    await ffmpeg.load({
+      coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, "text/javascript"),
+      wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, "application/wasm"),
+    });
+    ffmpegRef.current = ffmpeg;
+    return ffmpeg;
+  }
+
+  async function handleExportAndAutoSave() {
+    if (!videoFile && !videoUrl) return;
+    try {
+      setExporting(true);
+      setProgress("Loading FFmpeg video engine...");
+      const ffmpeg = await loadFFmpeg();
+
+      ffmpeg.on("progress", ({ progress: p }) => {
+        setProgress(`Rendering MP4: ${Math.round(p * 100)}%`);
+      });
+
+      const inputSource = videoFile ? await fetchFile(videoFile) : await fetchFile(videoUrl);
+      await ffmpeg.writeFile("input.mp4", inputSource);
+
+      const duration = Math.max(0.5, trimEnd - trimStart);
+      const vf = `scale=${resolution.replace("x", ":")}:force_original_aspect_ratio=decrease,eq=brightness=${brightness}:contrast=${contrast}`;
+
+      await ffmpeg.exec([
+        "-ss", String(trimStart),
+        "-t", String(duration),
+        "-i", "input.mp4",
+        "-vf", vf,
+        "-c:v", "libx264",
+        "-preset", "fast",
+        "-c:a", "aac",
+        "output.mp4",
+      ]);
+
+      const data = await ffmpeg.readFile("output.mp4");
+      const outBlob = new Blob([data], { type: "video/mp4" });
+
+      // Automatic Save to My Library (Requirement 18A)
+      await saveExportToLibrary({
+        blob: outBlob,
+        fileName: `wailmat_edit_${Date.now()}`,
+        fileType: "video",
+        category: "exported_videos",
+        resolution,
+        durationSeconds: duration,
+        onProgress: setProgress,
+      });
+
+      // Trigger local download as well
+      const dlUrl = URL.createObjectURL(outBlob);
+      const a = document.createElement("a");
+      a.href = dlUrl;
+      a.download = `wailmat_export_${resolution}.mp4`;
+      a.click();
+    } catch (err: any) {
+      setProgress(`Error: ${err.message}`);
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-12">
+      {/* Preview & Timeline */}
+      <div className="liquid-glass-panel rounded-3xl p-5 lg:col-span-8">
+        <div className="mb-4 flex items-center justify-between">
+          <label className="liquid-btn liquid-btn-obsidian cursor-pointer px-4 py-2 text-xs">
+            <Upload className="mr-2 inline h-3.5 w-3.5" /> Import Video
+            <input
+              type="file"
+              accept="video/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) {
+                  setVideoFile(f);
+                  setVideoUrl(URL.createObjectURL(f));
+                }
+              }}
+            />
+          </label>
+          <span className="text-xs text-cyan-300">{progress}</span>
+        </div>
+
+        <div className="aspect-video overflow-hidden rounded-2xl bg-black">
+          {videoUrl ? (
+            <video src={videoUrl} controls className="h-full w-full object-contain" />
+          ) : (
+            <div className="flex h-full items-center justify-center text-sm text-zinc-500">
+              Drop or import a video to start editing
+            </div>
+          )}
+        </div>
+
+        {/* Multi-Track Visual Timeline */}
+        <div className="mt-5 space-y-2 rounded-2xl border border-white/10 bg-black/50 p-4">
+          <div className="flex items-center justify-between text-[11px] text-zinc-400">
+            <span><Scissors className="mr-1 inline h-3 w-3" /> Video Track 1</span>
+            <span>Trim: {trimStart}s → {trimEnd}s</span>
+          </div>
+          <div className="h-10 rounded-xl border border-cyan-400/40 bg-gradient-to-r from-cyan-500/20 to-purple-500/20" />
+          <div className="text-[11px] text-zinc-500"><Music className="mr-1 inline h-3 w-3" /> Audio Track</div>
+          <div className="h-7 rounded-xl border border-white/10 bg-white/5" />
+        </div>
+      </div>
+
+      {/* Collapsible / Touch-Friendly Controls */}
+      <div className="liquid-glass-panel space-y-5 rounded-3xl p-6 lg:col-span-4">
+        <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
+          <Sliders className="h-4 w-4 text-cyan-300" /> Studio Controls
+        </h3>
+
+        <div className="space-y-3 text-xs">
+          <label className="block">
+            Start (sec): {trimStart}
+            <input type="range" min={0} max={60} value={trimStart} onChange={(e) => setTrimStart(Number(e.target.value))} className="w-full accent-cyan-400" />
+          </label>
+          <label className="block">
+            End (sec): {trimEnd}
+            <input type="range" min={1} max={120} value={trimEnd} onChange={(e) => setTrimEnd(Number(e.target.value))} className="w-full accent-cyan-400" />
+          </label>
+          <label className="block">
+            Brightness: {brightness}
+            <input type="range" min={-0.4} max={0.4} step={0.05} value={brightness} onChange={(e) => setBrightness(Number(e.target.value))} className="w-full accent-purple-400" />
+          </label>
+          <label className="block">
+            Contrast: {contrast}
+            <input type="range" min={0.5} max={2} step={0.1} value={contrast} onChange={(e) => setContrast(Number(e.target.value))} className="w-full accent-purple-400" />
+          </label>
+          <label className="block">
+            Resolution
+            <select
+              value={resolution}
+              onChange={(e) => setResolution(e.target.value as any)}
+              className="mt-1 w-full rounded-xl border border-white/15 bg-zinc-900 px-3 py-2 text-xs"
+            >
+              <option value="1280x720">720p HD</option>
+              <option value="1920x1080">1080p Full HD</option>
+            </select>
+          </label>
+        </div>
+
+        <LiquidButton
+          variant="purple"
+          disabled={exporting || (!videoFile && !videoUrl)}
+          onClick={handleExportAndAutoSave}
+          icon={<Download className="h-3.5 w-3.5" />}
+          className="w-full"
+        >
+          {exporting ? "Exporting & Saving..." : "Export MP4 & Save to Library"}
+        </LiquidButton>
+      </div>
+    </div>
+  );
+}

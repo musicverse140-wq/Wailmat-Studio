@@ -1,0 +1,60 @@
+import { NextResponse } from "next/server";
+import Replicate from "replicate";
+import { createServerSupabase } from "@/lib/supabase/server";
+
+export async function POST(req: Request) {
+  const supabase = await createServerSupabase();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  if (!process.env.REPLICATE_API_TOKEN) {
+    return NextResponse.json(
+      { error: "REPLICATE_API_TOKEN is not configured on the server." },
+      { status: 503 }
+    );
+  }
+
+  const { imageUrl, maskUrl, jobType, ownershipAttested } = await req.json();
+
+  if (!ownershipAttested) {
+    return NextResponse.json(
+      { error: "You must confirm you own or have permission to edit this media." },
+      { status: 400 }
+    );
+  }
+
+  const replicate = new Replicate({ auth: process.env.REPLICATE_API_TOKEN });
+
+  const { data: jobRecord } = await supabase
+    .from("ai_jobs")
+    .insert({
+      user_id: user.id,
+      job_type: jobType === "video_removal" ? "video_removal" : "image_removal",
+      status: "processing",
+      ownership_attested: true,
+    })
+    .select()
+    .single();
+
+  try {
+    // Real LaMa AI Inpainting model on Replicate
+    const output = await replicate.run(
+      "allenhooo/lama:cdac78a1bec5b23c07fd29692fb70baa513ea403a39e643c48ec5edadb15fe72",
+      { input: { image: imageUrl, mask: maskUrl } }
+    );
+
+    await supabase
+      .from("ai_jobs")
+      .update({ status: "completed", completed_at: new Date().toISOString() })
+      .eq("id", jobRecord.id);
+
+    return NextResponse.json({ jobId: jobRecord.id, resultUrl: output });
+  } catch (err: any) {
+    await supabase
+      .from("ai_jobs")
+      .update({ status: "failed", error_message: err.message })
+      .eq("id", jobRecord.id);
+
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}

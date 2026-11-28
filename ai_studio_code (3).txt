@@ -1,0 +1,79 @@
+"use client";
+
+import React from "react";
+import { cn } from "@/lib/utils";
+
+interface LiquidButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: "obsidian" | "cyan" | "purple";
+  icon?: React.ReactNode;
+}
+
+export function LiquidButton({
+  variant = "obsidian",
+  icon,
+  children,
+  className,
+  ...props
+}: LiquidButtonProps) {
+  const variantClass =
+    variant === "cyan"
+      ? "liquid-btn-cyan"
+      : variant === "purple"
+      ? "liquid-btn-purple"
+      : "liquid-btn-obsidian";
+
+  return (
+    <button
+      className={cn(
+        "liquid-btn inline-flex items-center justify-center gap-2.5 px-6 py-3 text-sm font-medium tracking-wide text-white disabled:opacity-45",
+        variantClass,
+        className
+      )}
+      {...props}
+    >
+      {icon && (
+        <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/25 bg-white/10 shadow-inner">
+          {icon}
+        </span>
+      )}
+      <span>{children}</span>
+    </button>
+  );
+}
+
+export function LiquidSwitch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="liquid-btn-obsidian liquid-btn inline-flex items-center gap-3 px-3 py-1.5"
+    >
+      {label && <span className="pl-2 text-xs font-medium text-zinc-200">{label}</span>}
+      <span
+        className={cn(
+          "relative h-6 w-12 rounded-full transition-colors duration-300",
+          checked
+            ? "bg-gradient-to-r from-blue-600 via-purple-500 to-cyan-400 shadow-[0_0_14px_rgba(59,130,246,0.75)]"
+            : "bg-zinc-800/90"
+        )}
+      >
+        <span
+          className={cn(
+            "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-md transition-transform duration-300",
+            checked ? "translate-x-6" : "translate-x-0.5"
+          )}
+        />
+      </span>
+    </button>
+  );
+}

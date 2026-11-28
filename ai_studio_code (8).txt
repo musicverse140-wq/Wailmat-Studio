@@ -1,0 +1,205 @@
+"use client";
+
+import React, { useEffect, useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { Download, Heart, Trash2, Edit3, Search, Grid, List, RotateCcw } from "lucide-react";
+import { LiquidButton } from "@/components/ui/LiquidGlass";
+
+const CATEGORIES = [
+  { id: "all", label: "All Files" },
+  { id: "exported_videos", label: "Exported Videos" },
+  { id: "exported_images", label: "Exported Images" },
+  { id: "edited_projects", label: "Edited Projects" },
+  { id: "ai_generated", label: "AI Generated Media" },
+  { id: "favorites", label: "Favorites" },
+  { id: "trash", label: "Recently Deleted" },
+] as const;
+
+export default function MyLibraryPage() {
+  const supabase = createClient();
+  const router = useRouter();
+
+  const [files, setFiles] = useState<any[]>([]);
+  const [quota, setQuota] = useState({ used: 0, limit: 2147483648 });
+  const [category, setCategory] = useState<string>("all");
+  const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
+
+  async function loadLibrary() {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+
+    const [{ data: fileRows }, { data: profile }] = await Promise.all([
+      supabase.from("library_files").select("*").order("exported_at", { ascending: false }),
+      supabase.from("profiles").select("storage_used_bytes, storage_limit_bytes").eq("id", user.id).single(),
+    ]);
+
+    if (profile) setQuota({ used: profile.storage_used_bytes, limit: profile.storage_limit_bytes });
+    if (fileRows) {
+      setFiles(fileRows);
+      const urls: Record<string, string> = {};
+      await Promise.all(
+        fileRows.slice(0, 24).map(async (f) => {
+          const { data } = await supabase.storage.from("wailmat-library").createSignedUrl(f.storage_path, 3600);
+          if (data?.signedUrl) urls[f.id] = data.signedUrl;
+        })
+      );
+      setSignedUrls(urls);
+    }
+  }
+
+  useEffect(() => {
+    loadLibrary();
+  }, []);
+
+  const filtered = useMemo(() => {
+    return files.filter((f) => {
+      if (category === "trash") return Boolean(f.deleted_at);
+      if (f.deleted_at) return false;
+      if (category === "favorites" && !f.is_favorite) return false;
+      if (!["all", "favorites", "trash"].includes(category) && f.category !== category) return false;
+      if (search && !f.file_name.toLowerCase().includes(search.toLowerCase())) return false;
+      return true;
+    });
+  }, [files, category, search]);
+
+  async function toggleFavorite(id: string, current: boolean) {
+    await supabase.from("library_files").update({ is_favorite: !current }).eq("id", id);
+    loadLibrary();
+  }
+
+  async function softDeleteOrRestore(id: string, isTrash: boolean) {
+    await supabase
+      .from("library_files")
+      .update({ deleted_at: isTrash ? null : new Date().toISOString() })
+      .eq("id", id);
+    loadLibrary();
+  }
+
+  function editAgain(file: any) {
+    const target = file.file_type === "video" ? "/dashboard/video-editor" : "/dashboard/image-editor";
+    router.push(`${target}?sourceFileId=${file.id}`);
+  }
+
+  const usedPct = Math.min(100, Math.round((quota.used / quota.limit) * 100));
+
+  return (
+    <div className="space-y-6 p-4 sm:p-8">
+      {/* Header + Storage Indicator */}
+      <div className="liquid-glass-panel flex flex-col justify-between gap-4 rounded-3xl p-6 md:flex-row md:items-center">
+        <div>
+          <h1 className="text-2xl font-black uppercase tracking-tight">My Library</h1>
+          <p className="text-xs text-zinc-400">
+            Persistent personal media vault — every export saves automatically with version history.
+          </p>
+        </div>
+
+        <div className="w-full max-w-xs space-y-2">
+          <div className="flex justify-between text-xs text-zinc-300">
+            <span>{(quota.used / 1048576).toFixed(1)} MB used</span>
+            <span>{(quota.limit / 1073741824).toFixed(1)} GB total ({files.length} files)</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-zinc-800">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-500"
+              style={{ width: `${usedPct}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Category Pills + Search */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {CATEGORIES.map((c) => (
+            <button
+              key={c.id}
+              onClick={() => setCategory(c.id)}
+              className={`rounded-full px-4 py-1.5 text-xs font-medium transition ${
+                category === c.id
+                  ? "bg-cyan-400/20 text-cyan-300 border border-cyan-400/50"
+                  : "border border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search library..."
+              className="rounded-full border border-white/15 bg-zinc-900/90 py-2 pl-9 pr-4 text-xs text-white outline-none focus:border-cyan-400"
+            />
+          </div>
+          <button onClick={() => setViewMode(viewMode === "grid" ? "list" : "grid")} className="liquid-glass-panel rounded-full p-2">
+            {viewMode === "grid" ? <List className="h-4 w-4" /> : <Grid className="h-4 w-4" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Responsive Media Grid / List */}
+      <div className={viewMode === "grid" ? "grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" : "space-y-3"}>
+        {filtered.map((file) => (
+          <div key={file.id} className="liquid-glass-panel overflow-hidden rounded-3xl p-4">
+            <div className="relative aspect-video overflow-hidden rounded-2xl bg-black">
+              {signedUrls[file.id] ? (
+                file.file_type === "video" ? (
+                  <video src={signedUrls[file.id]} controls className="h-full w-full object-cover" />
+                ) : (
+                  <img src={signedUrls[file.id]} alt={file.file_name} className="h-full w-full object-cover" />
+                )
+              ) : (
+                <div className="flex h-full items-center justify-center text-xs text-zinc-500">Loading preview...</div>
+              )}
+              <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2.5 py-0.5 text-[10px] font-bold text-cyan-300">
+                v{file.version} • {file.resolution || "HD"}
+              </span>
+            </div>
+
+            <div className="mt-3 flex items-start justify-between gap-2">
+              <div>
+                <h3 className="truncate text-sm font-bold">{file.file_name}</h3>
+                <p className="text-[11px] text-zinc-400">
+                  {(file.file_size_bytes / 1048576).toFixed(2)} MB • {new Date(file.exported_at).toLocaleDateString()}
+                </p>
+              </div>
+              <button onClick={() => toggleFavorite(file.id, file.is_favorite)} className="text-zinc-400 hover:text-rose-400">
+                <Heart className={`h-4 w-4 ${file.is_favorite ? "fill-rose-500 text-rose-500" : ""}`} />
+              </button>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {signedUrls[file.id] && (
+                <a href={signedUrls[file.id]} download={file.file_name} className="flex-1">
+                  <LiquidButton variant="cyan" className="w-full px-3 py-1.5 text-[11px]" icon={<Download className="h-3 w-3" />}>
+                    Download
+                  </LiquidButton>
+                </a>
+              )}
+              <button
+                onClick={() => editAgain(file)}
+                className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] hover:bg-white/10"
+              >
+                <Edit3 className="inline h-3 w-3 mr-1" /> Edit Again
+              </button>
+              <button
+                onClick={() => softDeleteOrRestore(file.id, Boolean(file.deleted_at))}
+                className="rounded-full border border-white/15 bg-white/5 p-1.5 text-zinc-400 hover:text-white"
+                title={file.deleted_at ? "Restore" : "Move to Recently Deleted"}
+              >
+                {file.deleted_at ? <RotateCcw className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
